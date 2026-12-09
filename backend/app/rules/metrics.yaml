@@ -1,0 +1,598 @@
+# How every check value is computed from ENIQ PM counters.
+#
+# All values are computed on counters SUMMED over the period for one cell
+# (a ratio is sum(num) / sum(den), never an average of daily ratios).
+# Counters whose name ends in "Max" are aggregated with max() instead.
+#
+#   label     shown in the app
+#   unit      %, dBm, CQI, per day, ratio, count, users, days
+#   better    high | low   -> breach when value < threshold (high) or > threshold (low)
+#   expr      arithmetic on counters, aliases and other metric ids.
+#             Helpers: pos(x) = max(x, 0); ndays = days with data; minutes = sum of PERIOD_DURATION
+#   attempts  denominator: below min_attempts the cell is not judged (NO_DATA)
+#   min_attempts  overrides config.yaml settings.min_attempts for this metric
+#   table     cell (default) | relation (HO counters, summed over the cell's relations) | irat
+#   kind      expr (default) | distribution | sibling_ratio | zero_days
+# Thresholds live in config.yaml (thresholds:).
+
+aliases:
+  # L14B counter names that were renamed or split in later releases (summed).
+  pmRrcConnEstabFailActiveUserLicenseExceeded: [pmRrcConnEstabFailLicActiveUsers]
+  pmRrcConnEstabFailLackOfResources:
+    [pmRrcConnEstabFailBb, pmRrcConnEstabFailDuIntens, pmRrcConnEstabFailDuSwC,
+     pmRrcConnEstabFailCellIntensDLC, pmRrcConnEstabFailCellIntensStat,
+     pmRrcConnEstabFailCellIntensSwC, pmRrcConnEstabFailMpMem,
+     pmRrcConnEstabFailCellLatency, pmRrcConnEstabFailMISigQCong]
+  rrcFailMpLoad: [pmRrcConnEstabFailHighLoad, pmRrcConnEstabFailOverload, pmRrcConnEstabFailMpOverload]
+  rrcFailLic: [pmRrcConnEstabFailLic, pmRrcConnEstabFailLowCovUeLic, pmRrcConnEstabFailLicMoVoice]
+  rrcFailSrbAdmission: [pmRrcConnEstabFailBearerAdmissionRej, pmRrcConnEstabFailDynUeAdmCtrl,
+                        pmRrcConnEstabFailLowCovUeAdmCtrl]
+  rrcFailMmeOvl: [pmRrcConnEstabFailMmeOvlMos, pmRrcConnEstabFailMmeOvlMod]
+  erabFailLic: [pmErabEstabFailAddedLic, pmErabEstabFailInitLic]
+  raMsg1Disc: [pmRaFailCbraMsg1DiscOoc, pmRaFailCbraMsg1DiscSched]
+  cellDowntime: [pmCellDowntimeAuto, pmCellDowntimeMan]
+  prbUsedDl: [pmPrbUsedDlDtch, pmPrbUsedDlBcch, pmPrbUsedDlPcch, pmPrbUsedDlSrbFirstTrans]
+  prbUsedUl: [pmPrbUsedUlDtch, pmPrbUsedUlSrb]
+  hoRejHighLoad: [pmHoPrepRejInHighLoad, pmHoPrepRejInHighLoadLong]
+  hoRejOverload: [pmHoPrepRejInOverload, pmHoPrepRejInMpOverload]
+  hoRejAdmission: [pmHoPrepRejInBearerAdmissionRej, pmHoPrepRejInDynUeAdmCtrl]
+
+distributions:
+  # _V tables, one row per DCVECTOR_INDEX. values = the level each index stands for.
+  cqi: {counter: pmRadioUeRepCqiDistr, values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}
+  ul_interf_pusch:
+    counter: pmRadioRecInterferencePwr
+    values: [-121.5, -120.5, -119.5, -118.5, -117.5, -116.5, -115.5, -114.5, -113.5, -112.5, -110, -106, -102, -98, -94, -91]
+  ul_interf_pucch:
+    counter: pmRadioRecInterferencePwrPucch
+    values: [-121.5, -120.5, -119.5, -118.5, -117.5, -116.5, -115.5, -114.5, -113.5, -112.5, -110, -106, -102, -98, -94, -91]
+  sinr_pusch: {counter: pmSinrPuschDistr, values: [-6, -3, 0, 3, 6, 9, 12, 15, 18]}
+  sinr_pucch: {counter: pmSinrPucchDistr, values: [-12, -8, -4, 0, 4, 8, 12, 16]}
+
+metrics:
+  # ------------------------------------------------------------ accessibility KPIs
+  rrc_sr:
+    label: RRC setup SR
+    unit: '%'
+    better: high
+    expr: 100 * pmRrcConnEstabSucc / (pmRrcConnEstabAtt - pmRrcConnEstabAttReatt)
+    attempts: pmRrcConnEstabAtt - pmRrcConnEstabAttReatt
+  s1_sr:
+    label: S1 signalling setup SR
+    unit: '%'
+    better: high
+    expr: 100 * pmS1SigConnEstabSucc / pmS1SigConnEstabAtt
+    attempts: pmS1SigConnEstabAtt
+  erab_sr:
+    label: E-RAB setup SR
+    unit: '%'
+    better: high
+    expr: 100 * (pmErabEstabSuccInit + pmErabEstabSuccAdded) / (pmErabEstabAttInit + pmErabEstabAttAdded - pmErabEstabAttAddedHoOngoing)
+    attempts: pmErabEstabAttInit + pmErabEstabAttAdded - pmErabEstabAttAddedHoOngoing
+  sssr:
+    label: Session setup SR
+    unit: '%'
+    better: high
+    expr: rrc_sr * s1_sr * erab_sr / 10000
+    attempts: pmRrcConnEstabAtt - pmRrcConnEstabAttReatt
+
+  # ------------------------------------------------------------ random access
+  ra_sr_cbra:
+    label: RA SR, contention based
+    unit: '%'
+    better: high
+    expr: 100 * pmRaSuccCbra / pmRaAttCbra
+    attempts: pmRaAttCbra
+  ra_sr_cfra:
+    label: RA SR, contention free
+    unit: '%'
+    better: high
+    expr: 100 * pmRaSuccCfra / pmRaAttCfra
+    attempts: pmRaAttCfra
+  ra_msg2_disc_cbra_pct:
+    label: CBRA Msg2 discarded
+    unit: '%'
+    better: low
+    expr: 100 * pmRaFailCbraMsg2Disc / pmRaAttCbra
+    attempts: pmRaAttCbra
+  ra_msg1_disc_cbra_pct:
+    label: CBRA Msg1 discarded
+    unit: '%'
+    better: low
+    expr: 100 * raMsg1Disc / pmRaAttCbra
+    attempts: pmRaAttCbra
+  ra_msg2_disc_cfra_pct:
+    label: CFRA Msg2 discarded
+    unit: '%'
+    better: low
+    expr: 100 * pmRaFailCfraMsg2Disc / pmRaAttCfra
+    attempts: pmRaAttCfra
+  ra_cfra_unassigned_false_pct:
+    label: CFRA preambles not assigned (false detection)
+    unit: '%'
+    better: low
+    expr: 100 * pmRaUnassignedCfraFalse / pmRaUnassignedCfraSum
+    attempts: pmRaUnassignedCfraSum
+
+  # ------------------------------------------------------------ RRC failure causes
+  rrc_fails:
+    label: RRC setup failures
+    unit: count
+    better: low
+    expr: pos(pmRrcConnEstabAtt - pmRrcConnEstabAttReatt - pmRrcConnEstabSucc)
+  rrc_fail_share_mp_load:
+    gate: rrc_sr         # only a problem when rrc_sr misses its target
+    label: RRC fails due to MP load
+    unit: '% of fails'
+    better: low
+    expr: 100 * rrcFailMpLoad / rrc_fails
+    attempts: rrc_fails
+    min_attempts: 10
+  rrc_fail_share_lic_active_users:
+    gate: rrc_sr         # only a problem when rrc_sr misses its target
+    label: RRC fails, active user licence
+    unit: '% of fails'
+    better: low
+    expr: 100 * pmRrcConnEstabFailActiveUserLicenseExceeded / rrc_fails
+    attempts: rrc_fails
+    min_attempts: 10
+  rrc_fail_share_lic:
+    gate: rrc_sr         # only a problem when rrc_sr misses its target
+    label: RRC fails, connected users licence
+    unit: '% of fails'
+    better: low
+    expr: 100 * rrcFailLic / rrc_fails
+    attempts: rrc_fails
+    min_attempts: 10
+  rrc_fail_share_lack_resources:
+    gate: rrc_sr         # only a problem when rrc_sr misses its target
+    label: RRC fails, lack of resources
+    unit: '% of fails'
+    better: low
+    expr: 100 * pmRrcConnEstabFailLackOfResources / rrc_fails
+    attempts: rrc_fails
+    min_attempts: 10
+  rrc_fail_share_srb_admission:
+    gate: rrc_sr         # only a problem when rrc_sr misses its target
+    label: RRC fails, SRB admission reject
+    unit: '% of fails'
+    better: low
+    expr: 100 * rrcFailSrbAdmission / rrc_fails
+    attempts: rrc_fails
+    min_attempts: 10
+  rrc_fail_share_mme_ovl:
+    gate: rrc_sr         # only a problem when rrc_sr misses its target
+    label: RRC fails, MME overload
+    unit: '% of fails'
+    better: low
+    expr: 100 * rrcFailMmeOvl / rrc_fails
+    attempts: rrc_fails
+    min_attempts: 10
+  rrc_fail_share_unspecified:
+    gate: rrc_sr         # only a problem when rrc_sr misses its target
+    label: RRC fails, unspecified
+    unit: '% of fails'
+    better: low
+    expr: 100 * pmRrcConnEstabFailUnspecified / rrc_fails
+    attempts: rrc_fails
+    min_attempts: 10
+  rrc_fail_share_radio:
+    gate: rrc_sr         # only a problem when rrc_sr misses its target
+    label: RRC fails, radio (no explicit cause counter)
+    unit: '% of fails'
+    better: low
+    expr: 100 * pos(rrc_fails - rrcFailMpLoad - pmRrcConnEstabFailActiveUserLicenseExceeded - rrcFailLic - pmRrcConnEstabFailLackOfResources - rrcFailSrbAdmission - rrcFailMmeOvl - pmRrcConnEstabFailUnspecified) / rrc_fails
+    attempts: rrc_fails
+    min_attempts: 10
+  rrc_reest_fail_lic_mt_per_day:
+    label: RRC re-establishment fails, Multi-Target licence
+    unit: per day
+    better: low
+    expr: pmRrcConnReestFailLicMtReest / ndays
+  rrc_att:
+    label: RRC attempts
+    unit: count
+    better: high
+    expr: pmRrcConnEstabAtt - pmRrcConnEstabAttReatt
+  rrc_att_vs_siblings:
+    label: RRC attempts vs sister cells (same node and carrier)
+    unit: ratio
+    better: high
+    kind: sibling_ratio
+    base: rrc_att
+  rrc_zero_att_days:
+    label: Days up with zero RRC attempts (sleeping)
+    unit: days
+    better: low
+    kind: zero_days
+
+  s1_fail_share_mme_ovl:
+    gate: s1_sr         # only a problem when s1_sr misses its target
+    label: S1 setup fails, MME overload
+    unit: '% of fails'
+    better: low
+    expr: 100 * pmS1SigConnEstabFailMmeOvlMos / pos(pmS1SigConnEstabAtt - pmS1SigConnEstabSucc)
+    attempts: pos(pmS1SigConnEstabAtt - pmS1SigConnEstabSucc)
+    min_attempts: 10
+
+  erab_fails:
+    label: E-RAB setup failures
+    unit: count
+    better: low
+    expr: pos(pmErabEstabAttInit + pmErabEstabAttAdded - pmErabEstabAttAddedHoOngoing - pmErabEstabSuccInit - pmErabEstabSuccAdded)
+  erab_fail_share_gbr_dl:
+    gate: erab_sr         # only a problem when erab_sr misses its target
+    label: E-RAB fails, GBR DL admission
+    unit: '% of fails'
+    better: low
+    expr: 100 * pmErabEstabFailGbrDlEnb / erab_fails
+    attempts: erab_fails
+    min_attempts: 10
+  erab_fail_share_gbr_ul:
+    gate: erab_sr         # only a problem when erab_sr misses its target
+    label: E-RAB fails, GBR UL admission
+    unit: '% of fails'
+    better: low
+    expr: 100 * pmErabEstabFailGbrUlEnb / erab_fails
+    attempts: erab_fails
+    min_attempts: 10
+  erab_fail_share_lic:
+    gate: erab_sr         # only a problem when erab_sr misses its target
+    label: E-RAB fails, licence
+    unit: '% of fails'
+    better: low
+    expr: 100 * erabFailLic / erab_fails
+    attempts: erab_fails
+    min_attempts: 10
+  erab_mod_fail_lic_per_day:
+    label: E-RAB modify fails, Dynamic QoS licence
+    unit: per day
+    better: low
+    expr: pmErabModFailLic / ndays
+
+  # ------------------------------------------------------------ retainability
+  sarr:
+    label: Session abnormal release rate
+    unit: '%'
+    better: low
+    expr: 100 * (pmErabRelAbnormalEnbAct + pmErabRelAbnormalMmeAct) / (pmErabRelAbnormalEnb + pmErabRelNormalEnb + pmErabRelMme)
+    attempts: pmErabRelAbnormalEnb + pmErabRelNormalEnb + pmErabRelMme
+  drops:
+    label: Abnormal releases (eNB + MME)
+    unit: count
+    better: low
+    expr: pmErabRelAbnormalEnbAct + pmErabRelAbnormalMmeAct
+  drop_share_enb:
+    gate: sarr         # only a problem when sarr misses its target
+    label: Drops started by the eNB
+    unit: '% of drops'
+    better: low
+    expr: 100 * pmErabRelAbnormalEnbAct / drops
+    attempts: drops
+    min_attempts: 10
+  drop_share_mme:
+    gate: sarr         # only a problem when sarr misses its target
+    label: Drops started by the MME
+    unit: '% of drops'
+    better: low
+    expr: 100 * pmErabRelAbnormalMmeAct / drops
+    attempts: drops
+    min_attempts: 10
+  drop_share_uelost:
+    gate: sarr         # only a problem when sarr misses its target
+    label: eNB drops, UE lost
+    unit: '% of eNB drops'
+    better: low
+    expr: 100 * pmErabRelAbnormalEnbActUeLost / pmErabRelAbnormalEnbAct
+    attempts: pmErabRelAbnormalEnbAct
+    min_attempts: 10
+  drop_share_ho:
+    gate: sarr         # only a problem when sarr misses its target
+    label: eNB drops, HO execution failure
+    unit: '% of eNB drops'
+    better: low
+    expr: 100 * pmErabRelAbnormalEnbActHo / pmErabRelAbnormalEnbAct
+    attempts: pmErabRelAbnormalEnbAct
+    min_attempts: 10
+  drop_share_hpr:
+    gate: sarr         # only a problem when sarr misses its target
+    label: eNB drops, HO preparation failure
+    unit: '% of eNB drops'
+    better: low
+    expr: 100 * pmErabRelAbnormalEnbActHpr / pmErabRelAbnormalEnbAct
+    attempts: pmErabRelAbnormalEnbAct
+    min_attempts: 10
+  drop_share_tnfail:
+    gate: sarr         # only a problem when sarr misses its target
+    label: eNB drops, transport failure
+    unit: '% of eNB drops'
+    better: low
+    expr: 100 * pmErabRelAbnormalEnbActTnFail / pmErabRelAbnormalEnbAct
+    attempts: pmErabRelAbnormalEnbAct
+    min_attempts: 10
+  drop_share_cdt:
+    gate: sarr         # only a problem when sarr misses its target
+    label: eNB drops, cell down
+    unit: '% of eNB drops'
+    better: low
+    expr: 100 * pmErabRelAbnormalEnbActCdt / pmErabRelAbnormalEnbAct
+    attempts: pmErabRelAbnormalEnbAct
+    min_attempts: 10
+  mme_share_eutra:
+    gate: sarr         # only a problem when sarr misses its target
+    label: MME releases, E-UTRAN generated reason
+    unit: '% of MME releases'
+    better: low
+    expr: 100 * pmErabRelMmeActEutra / pmErabRelMmeAct
+    attempts: pmErabRelMmeAct
+    min_attempts: 10
+  mme_share_unspecified:
+    gate: sarr         # only a problem when sarr misses its target
+    label: MME releases, unspecified
+    unit: '% of MME releases'
+    better: low
+    expr: 100 * pmErabRelMmeActUnspecified / pmErabRelMmeAct
+    attempts: pmErabRelMmeAct
+    min_attempts: 10
+  mme_share_user_inactivity:
+    gate: sarr         # only a problem when sarr misses its target
+    label: MME releases, user inactivity
+    unit: '% of MME releases'
+    better: low
+    expr: 100 * pmErabRelMmeActUserInactivity / pmErabRelMmeAct
+    attempts: pmErabRelMmeAct
+    min_attempts: 10
+  mme_drop_rate:
+    label: Abnormal MME releases / all releases
+    unit: '%'
+    better: low
+    expr: 100 * pmErabRelAbnormalMmeAct / (pmErabRelAbnormalEnb + pmErabRelNormalEnb + pmErabRelMme)
+    attempts: pmErabRelAbnormalEnb + pmErabRelNormalEnb + pmErabRelMme
+
+  # ------------------------------------------------------------ mobility (relation table, summed per source cell)
+  ho_prep_sr_intra:
+    label: HO preparation SR, intra-frequency
+    unit: '%'
+    better: high
+    table: relation
+    expr: 100 * pmHoPrepSuccLteIntraF / pmHoPrepAttLteIntraF
+    attempts: pmHoPrepAttLteIntraF
+  ho_prep_sr_inter:
+    label: HO preparation SR, inter-frequency
+    unit: '%'
+    better: high
+    table: relation
+    expr: 100 * pmHoPrepSuccLteInterF / pmHoPrepAttLteInterF
+    attempts: pmHoPrepAttLteInterF
+  ho_prep_sr:
+    label: HO preparation SR
+    unit: '%'
+    better: high
+    table: relation
+    expr: 100 * (pmHoPrepSuccLteIntraF + pmHoPrepSuccLteInterF) / (pmHoPrepAttLteIntraF + pmHoPrepAttLteInterF)
+    attempts: pmHoPrepAttLteIntraF + pmHoPrepAttLteInterF
+  ho_exe_sr_intra:
+    label: HO execution SR, intra-frequency
+    unit: '%'
+    better: high
+    table: relation
+    expr: 100 * pmHoExeSuccLteIntraF / pmHoExeAttLteIntraF
+    attempts: pmHoExeAttLteIntraF
+  ho_exe_sr_inter:
+    label: HO execution SR, inter-frequency
+    unit: '%'
+    better: high
+    table: relation
+    expr: 100 * pmHoExeSuccLteInterF / pmHoExeAttLteInterF
+    attempts: pmHoExeAttLteInterF
+  ho_exe_sr:
+    label: HO execution SR
+    unit: '%'
+    better: high
+    table: relation
+    expr: 100 * (pmHoExeSuccLteIntraF + pmHoExeSuccLteInterF) / (pmHoExeAttLteIntraF + pmHoExeAttLteInterF)
+    attempts: pmHoExeAttLteIntraF + pmHoExeAttLteInterF
+  hosr_intra:
+    label: HO SR, intra-frequency
+    unit: '%'
+    better: high
+    table: relation
+    expr: ho_prep_sr_intra * ho_exe_sr_intra / 100
+    attempts: pmHoPrepAttLteIntraF
+  hosr_inter:
+    label: HO SR, inter-frequency
+    unit: '%'
+    better: high
+    table: relation
+    expr: ho_prep_sr_inter * ho_exe_sr_inter / 100
+    attempts: pmHoPrepAttLteInterF
+  hosr:
+    label: HO SR
+    unit: '%'
+    better: high
+    table: relation
+    expr: ho_prep_sr * ho_exe_sr / 100
+    attempts: pmHoPrepAttLteIntraF + pmHoPrepAttLteInterF
+  lb_prep_sr:
+    label: Load-balancing HO preparation SR
+    unit: '%'
+    better: high
+    table: relation
+    expr: 100 * pmHoPrepSuccLteInterFLb / pmHoPrepAttLteInterFLb
+    attempts: pmHoPrepAttLteInterFLb
+  lb_exe_sr:
+    label: Load-balancing HO execution SR
+    unit: '%'
+    better: high
+    table: relation
+    expr: 100 * pmHoExeSuccLteInterFLb / pmHoExeAttLteInterFLb
+    attempts: pmHoExeAttLteInterFLb
+  irat_prep_sr:
+    label: IRAT HO preparation SR
+    unit: '%'
+    better: high
+    table: irat
+    expr: 100 * pmHoPrepSucc / pmHoPrepAtt
+    attempts: pmHoPrepAtt
+  irat_exe_sr:
+    label: IRAT HO execution SR
+    unit: '%'
+    better: high
+    table: irat
+    expr: 100 * pmHoExeSucc / pmHoExeAtt
+    attempts: pmHoExeAtt
+
+  # incoming HO preparation rejects counted on the cell itself (it is the target)
+  tgt_rej_high_load_per_day:
+    label: Incoming HO rejected, high load
+    unit: per day
+    better: low
+    expr: hoRejHighLoad / ndays
+  tgt_rej_overload_per_day:
+    label: Incoming HO rejected, overload
+    unit: per day
+    better: low
+    expr: hoRejOverload / ndays
+  tgt_rej_lic_mob_per_day:
+    label: Incoming HO rejected, mobility licence
+    unit: per day
+    better: low
+    expr: pmHoPrepRejInLicMob / ndays
+  tgt_rej_lic_multi_erab_per_day:
+    label: Incoming HO rejected, multi E-RAB licence
+    unit: per day
+    better: low
+    expr: pmHoPrepRejInLicMultiErab / ndays
+  tgt_rej_lic_rlcum_per_day:
+    label: Incoming HO rejected, RLC UM licence
+    unit: per day
+    better: low
+    expr: pmHoPrepRejInLicRlcUm / ndays
+  tgt_rej_lic_conn_users_per_day:
+    label: Incoming HO rejected, connected users licence
+    unit: per day
+    better: low
+    expr: pmHoPrepRejInLicConnUsers / ndays
+  tgt_rej_admission_per_day:
+    label: Incoming HO rejected, admission control
+    unit: per day
+    better: low
+    expr: hoRejAdmission / ndays
+
+  sc_eutra_rate:
+    label: Session continuity releases to E-UTRA
+    unit: '%'
+    better: low
+    expr: 100 * pmUeCtxtRelSCEUtra / pmRrcConnEstabSucc
+    attempts: pmRrcConnEstabSucc
+  sc_wcdma_rate:
+    label: Session continuity releases to WCDMA
+    unit: '%'
+    better: low
+    expr: 100 * pmUeCtxtRelSCWcdma / pmRrcConnEstabSucc
+    attempts: pmRrcConnEstabSucc
+  critical_border_rate:
+    label: MCPC critical border reports
+    unit: '%'
+    better: low
+    expr: 100 * pmCriticalBorderEvalReport / pmRrcConnEstabSucc
+    attempts: pmRrcConnEstabSucc
+
+  # ------------------------------------------------------------ availability
+  availability:
+    label: Cell availability
+    unit: '%'
+    better: high
+    expr: 100 * (1 - cellDowntime / (minutes * 60))
+  cell_down_auto_pct:
+    label: Cell down, automatic
+    unit: '%'
+    better: low
+    expr: 100 * pmCellDowntimeAuto / (minutes * 60)
+  cell_down_man_pct:
+    label: Cell down, manual lock
+    unit: '%'
+    better: low
+    expr: 100 * pmCellDowntimeMan / (minutes * 60)
+
+  # ------------------------------------------------------------ radio
+  bad_cov_rate:
+    label: Bad coverage reports per RRC setup
+    unit: '%'
+    better: low
+    expr: 100 * pmBadCovEvalReport / pmRrcConnEstabSucc
+    attempts: pmRrcConnEstabSucc
+  bad_cov_search_rate:
+    label: Bad coverage search reports per RRC setup
+    unit: '%'
+    better: low
+    expr: 100 * pmBadCovSearchEvalReport / pmRrcConnEstabSucc
+    attempts: pmRrcConnEstabSucc
+  tbs_pwr_restricted_pct:
+    label: TBs power restricted (information)
+    unit: '%'
+    better: low
+    expr: 100 * pmRadioTbsPwrRestricted / (pmRadioTbsPwrRestricted + pmRadioTbsPwrUnrestricted)
+    attempts: pmRadioTbsPwrRestricted + pmRadioTbsPwrUnrestricted
+  cqi_avg:
+    label: Average CQI
+    unit: CQI
+    better: high
+    kind: distribution
+    dist: cqi
+    stat: mean
+  cqi_low_pct:
+    label: CQI reports 0-6
+    unit: '%'
+    better: low
+    kind: distribution
+    dist: cqi
+    stat: pct_bins
+    bins: [0, 1, 2, 3, 4, 5, 6]
+  ul_interf_pusch_dbm:
+    label: UL interference, PUSCH
+    unit: dBm
+    better: low
+    kind: distribution
+    dist: ul_interf_pusch
+    stat: mean_power
+  ul_interf_pucch_dbm:
+    label: UL interference, PUCCH
+    unit: dBm
+    better: low
+    kind: distribution
+    dist: ul_interf_pucch
+    stat: mean_power
+  sinr_pusch_low_pct:
+    label: PUSCH SINR in the lowest 3 bins
+    unit: '%'
+    better: low
+    kind: distribution
+    dist: sinr_pusch
+    stat: pct_bins
+    bins: [0, 1, 2]
+  sinr_pucch_low_pct:
+    label: PUCCH SINR in the lowest 3 bins
+    unit: '%'
+    better: low
+    kind: distribution
+    dist: sinr_pucch
+    stat: pct_bins
+    bins: [0, 1, 2]
+
+  # ------------------------------------------------------------ load
+  prb_util_dl:
+    label: DL PRB utilisation
+    unit: '%'
+    better: low
+    expr: 100 * prbUsedDl / pmPrbAvailDl
+  prb_util_ul:
+    label: UL PRB utilisation
+    unit: '%'
+    better: low
+    expr: 100 * prbUsedUl / pmPrbAvailUl
+  rrc_conn_max:
+    label: Max RRC connected users
+    unit: users
+    better: low
+    expr: pmRrcConnMax

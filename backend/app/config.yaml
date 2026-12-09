@@ -1,0 +1,117 @@
+# RF troubleshooting app configuration (no secrets here).
+#
+# The ENIQ connection comes from environment variables (or backend/.env):
+#   ENIQ_DRIVER (default "SQL Anywhere 17"), ENIQ_HOST, ENIQ_PORT (default 2640),
+#   ENIQ_DB (default dwhdb), ENIQ_USER, ENIQ_PWD
+# DATA_SOURCE=demo runs on synthetic cells, with no database.
+
+tables:
+  # "_DAY" is appended to counter tables; DIM tables are used as named.
+  cell:
+    FDD: DC.DC_E_ERBS_EUTRANCELLFDD
+    TDD: DC.DC_E_ERBS_EUTRANCELLTDD
+  cell_v:
+    FDD: DC.DC_E_ERBS_EUTRANCELLFDD_V
+    TDD: DC.DC_E_ERBS_EUTRANCELLTDD_V
+  relation: DC.DC_E_ERBS_EUTRANCELLRELATION
+  # UtranCellRelation table with pmHoPrepAtt/Succ, pmHoExeAtt/Succ. null = IRAT checks report NO_DATA.
+  irat_relation: null
+  dim_cell: DC.DIM_E_LTE_EUCELL_CELL
+
+settings:
+  default_days: 7          # period when no dates are given: the 7 days ending yesterday
+  max_days: 31
+  min_attempts: 50         # below this, a ratio is not judged (per metric override in metrics.yaml)
+  vector_max_index: 15
+  max_cells: 200
+
+thresholds:
+  # null = shown for information, never a problem.
+  # KPIs
+  rrc_sr: 99.0
+  s1_sr: 99.5
+  erab_sr: 99.0
+  sssr: 98.5
+  ra_sr_cbra: 20.0
+  ra_sr_cfra: 90.0
+  sarr: 1.0
+  hosr: 96.0
+  hosr_intra: 97.0
+  hosr_inter: 95.0
+  # random access
+  ra_msg2_disc_cbra_pct: 5.0
+  ra_msg1_disc_cbra_pct: 5.0
+  ra_msg2_disc_cfra_pct: 5.0
+  ra_cfra_unassigned_false_pct: 30.0
+  # RRC / S1 / E-RAB failure shares
+  rrc_fails: null
+  rrc_fail_share_mp_load: 20.0
+  rrc_fail_share_lic_active_users: 10.0
+  rrc_fail_share_lic: 10.0
+  rrc_fail_share_lack_resources: 20.0
+  rrc_fail_share_srb_admission: 20.0
+  rrc_fail_share_mme_ovl: 10.0
+  rrc_fail_share_unspecified: 20.0
+  rrc_fail_share_radio: 50.0
+  rrc_reest_fail_lic_mt_per_day: 10
+  rrc_att: null
+  rrc_att_vs_siblings: 0.2
+  rrc_zero_att_days: 0
+  s1_fail_share_mme_ovl: 20.0
+  erab_fails: null
+  erab_fail_share_gbr_dl: 20.0
+  erab_fail_share_gbr_ul: 20.0
+  erab_fail_share_lic: 10.0
+  erab_mod_fail_lic_per_day: 10
+  # retainability
+  drops: null
+  drop_share_enb: 50.0
+  drop_share_mme: 50.0
+  drop_share_uelost: 50.0
+  drop_share_ho: 20.0
+  drop_share_hpr: 10.0
+  drop_share_tnfail: 10.0
+  drop_share_cdt: 10.0
+  mme_share_eutra: 30.0
+  mme_share_unspecified: 30.0
+  mme_share_user_inactivity: null
+  mme_drop_rate: 0.5
+  # mobility
+  ho_prep_sr_intra: 98.0
+  ho_prep_sr_inter: 98.0
+  ho_prep_sr: 98.0
+  ho_exe_sr_intra: 97.0
+  ho_exe_sr_inter: 96.0
+  ho_exe_sr: 96.5
+  lb_prep_sr: 90.0
+  lb_exe_sr: 90.0
+  irat_prep_sr: 95.0
+  irat_exe_sr: 95.0
+  tgt_rej_high_load_per_day: 10
+  tgt_rej_overload_per_day: 10
+  tgt_rej_lic_mob_per_day: 1
+  tgt_rej_lic_multi_erab_per_day: 1
+  tgt_rej_lic_rlcum_per_day: 1
+  tgt_rej_lic_conn_users_per_day: 1
+  tgt_rej_admission_per_day: 10
+  sc_eutra_rate: 5.0
+  sc_wcdma_rate: 2.0
+  critical_border_rate: 10.0
+  # availability
+  availability: 99.5
+  cell_down_auto_pct: 0.1
+  cell_down_man_pct: 0.1
+  # radio
+  bad_cov_rate: 10.0
+  bad_cov_search_rate: 10.0
+  tbs_pwr_restricted_pct: null
+  cqi_avg: 8.0
+  cqi_low_pct: 25.0
+  ul_interf_pusch_dbm: -108.0
+  ul_interf_pucch_dbm: -110.0
+  sinr_pusch_low_pct: 20.0
+  sinr_pucch_low_pct: 20.0
+  # load
+  prb_util_dl: 80.0
+  prb_util_ul: 80.0
+  rrc_conn_max: null
