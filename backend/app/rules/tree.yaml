@@ -1,0 +1,1168 @@
+# The troubleshooting tree: the L14B Accessibility, Retainability and Mobility mind maps,
+# merged into 38 causes. Each KPI has sections -> failure branches (entries) -> causes.
+#   entries[].metrics  metric ids shown on the failure branch (see metrics.yaml)
+#   causes.<id>.checks metric ids judged for the cause; empty = check by hand (MANUAL)
+# Edit freely: the app reads this file at start-up.
+kpis:
+- id: accessibility
+  key: A
+  title: Accessibility
+  sub: Random access, RRC, S1 and E-RAB setup
+  metrics:
+  - sssr
+  - rrc_sr
+  - s1_sr
+  - erab_sr
+  sections:
+  - title: Random access
+    entries:
+    - id: A1
+      title: CBRA / CFRA failures
+      code: pmRaFailCbraMsg2Disc, pmRaFailCfraMsg2Disc
+      metrics:
+      - ra_sr_cbra
+      - ra_sr_cfra
+      causes:
+      - rach
+      - sleep
+  - title: SSSR
+    entries:
+    - id: A2
+      title: RRC connection setup
+      code: pmRrcConnEstabAtt / Succ
+      metrics:
+      - rrc_sr
+      - rrc_fail_share_radio
+      causes:
+      - load
+      - lic-rrc
+      - res
+      - adm-srb
+      - unsp
+      - mmeovl
+      - low
+      - cov
+      - sinr
+      - ul
+      - down-a
+      - down-m
+      - sleep
+      - nonacc
+      - hw
+    - id: A3
+      title: S1 signalling setup
+      code: pmS1SigConnEstabAtt / Succ
+      metrics:
+      - s1_sr
+      causes:
+      - mmeovl
+      - s1
+      - down-a
+      - down-m
+      - sleep
+      - nonacc
+      - hw
+    - id: A4
+      title: E-RAB setup
+      code: pmErabEstabAttInit / Added
+      metrics:
+      - erab_sr
+      causes:
+      - gbr
+      - lic-erab
+      - cov
+      - sinr
+      - ul
+      - down-a
+      - down-m
+      - sleep
+      - nonacc
+      - hw
+- id: retainability
+  key: R
+  title: Retainability
+  sub: SARR, abnormal releases
+  metrics:
+  - sarr
+  - drop_share_enb
+  - drop_share_mme
+  sections:
+  - title: Started by the eNodeB
+    entries:
+    - id: R1
+      title: UE lost
+      code: pmErabRelAbnormalEnbActUeLost
+      metrics:
+      - drop_share_uelost
+      causes:
+      - cov
+      - sinr
+      - ul
+      - hw
+    - id: R2
+      title: HO execution failure
+      code: pmErabRelAbnormalEnbActHo
+      metrics:
+      - drop_share_ho
+      causes:
+      - pci
+      - cov
+      - sinr
+      - ul
+      - down-a
+      - down-m
+      - sleep
+      - nonacc
+      - hw
+    - id: R3
+      title: HO preparation failure
+      code: pmErabRelAbnormalEnbActHpr
+      metrics:
+      - drop_share_hpr
+      causes:
+      - lic-ho
+      - load
+      - adm-ho
+      - cfg
+      - pool
+      - hotune
+      - mcpc
+      - down-a
+      - down-m
+      - sleep
+      - nonacc
+      - hw
+    - id: R4
+      title: Transport / eNodeB
+      code: pmErabRelAbnormalEnbActTnFail, …ActCd
+      metrics:
+      - drop_share_tnfail
+      - drop_share_cdt
+      causes:
+      - tn
+      - enb
+      - hw
+      - rlc
+  - title: Started by the MME
+    entries:
+    - id: R5
+      title: MME releases
+      code: pmErabRelMmeActEutra, …Unspecified, …UserInactivity
+      metrics:
+      - drop_share_mme
+      causes:
+      - mme-eu
+      - mme-un
+      - mme-in
+      - mme-other
+- id: mobility
+  key: M
+  title: Mobility
+  sub: HOSR, LB, session continuity, IRAT
+  metrics:
+  - hosr
+  - hosr_intra
+  - hosr_inter
+  sections:
+  - title: Intra / inter-frequency HOSR
+    entries:
+    - id: M1
+      title: HO preparation failure
+      code: pmHoPrepAtt / SuccLTEIntraF, …InterF
+      metrics:
+      - ho_prep_sr_intra
+      - ho_prep_sr_inter
+      causes:
+      - load
+      - lic-ho
+      - adm-ho
+      - cfg
+      - pool
+      - down-a
+      - down-m
+      - hw
+    - id: M2
+      title: HO execution failure
+      code: pmHoExeAtt / SuccLTEIntraF, …InterF
+      metrics:
+      - ho_exe_sr_intra
+      - ho_exe_sr_inter
+      causes:
+      - pci
+      - cov
+      - sinr
+      - ul
+      - rach
+      - cfg
+      - down-a
+      - down-m
+      - sleep
+      - nonacc
+      - hw
+    - id: M3
+      title: Other checks
+      code: HO tuning, transport, EPC
+      metrics:
+      - hosr
+      causes:
+      - hotune
+      - tn
+      - epc
+  - title: Other mobility
+    entries:
+    - id: M4
+      title: Load balancing
+      code: pmHo…LteInterFLb
+      metrics:
+      - lb_prep_sr
+      - lb_exe_sr
+      causes:
+      - lb
+    - id: M5
+      title: Session continuity / MCPC
+      code: pmUeCtxtRelSCEutra, …SCWcdma
+      metrics:
+      - sc_eutra_rate
+      - sc_wcdma_rate
+      - critical_border_rate
+      causes:
+      - sc
+      - mcpc
+    - id: M6
+      title: IRAT HOSR
+      code: pmHoPrepAtt / Succ, pmHoExeAtt / Succ
+      metrics:
+      - irat_prep_sr
+      - irat_exe_sr
+      causes:
+      - irat-p
+      - irat-e
+      - hw
+causes:
+  cov:
+    name: Poor coverage
+    group: Radio
+    kpis:
+    - A
+    - R
+    - M
+    seen:
+    - 'A: RRC setup and E-RAB setup, radio cause'
+    - 'R: UE lost; HO execution failure'
+    - 'M: HO execution failure'
+    counters:
+    - pmBadCovEvalReport
+    - pmRadioTbsPwrRestricted
+    - pmBadCovSearchEvalReport
+    parameters:
+    - maximumTransmissionPower
+    - partOfSectorPower
+    - confOutputPower
+    - crsGain
+    - pdschTypeBGain
+    actions:
+    - 'Indoor coverage: small cell, pico, DOT, HetNet'
+    - 'Physical changes: tilt, azimuth, antenna height'
+    - Audit cell reselection parameters; tune the DL power parameters
+    - Check whether a new site is needed
+    checks:
+    - bad_cov_rate
+    - bad_cov_search_rate
+    - tbs_pwr_restricted_pct
+  sinr:
+    name: Poor DL SINR (CQI)
+    group: Radio
+    kpis:
+    - A
+    - R
+    - M
+    seen:
+    - 'A: RRC setup and E-RAB setup, radio cause'
+    - 'R: UE lost; HO execution failure'
+    - 'M: HO execution failure'
+    counters:
+    - pmRadioUeRepCqiDistr
+    - pmRadioUeRepCqiDistr2
+    parameters:
+    - maximumTransmissionPower
+    - partOfSectorPower
+    - confOutputPower
+    - crsGain
+    - pdschTypeBGain
+    actions:
+    - Tune the DL power parameters; audit cell reselection parameters
+    - 'Physical optimisation: tilt, azimuth, antenna height'
+    - Find overshooting cells that cause DL interference
+    checks:
+    - cqi_avg
+    - cqi_low_pct
+  ul:
+    name: UL RSSI / uplink interference
+    group: Radio
+    kpis:
+    - A
+    - R
+    - M
+    seen:
+    - 'A: RRC setup and E-RAB setup, radio cause'
+    - 'R: UE lost; HO execution failure'
+    - 'M: HO execution failure'
+    counters:
+    - pmRadioRecInterferencePwr
+    - pmRadioRecInterferencePwrPucch
+    - pmRadioRecInterferencePwrPrb1~100
+    - pmSinrPucchDistr
+    - pmSinrPuschDistr
+    parameters:
+    - pZeroNominalPucch
+    - pZeroNominalPusch
+    actions:
+    - Check the power control parameters
+    - Turn on IRC and UL FSS to reduce UL interference
+    - Check for loose connectors, faulty antennas (Tx and Rx ports), VSWR alarms and TMA connections or settings
+    - 'Look for external interference: cable TV, leaking repeaters, airports, police radio'
+    checks:
+    - ul_interf_pusch_dbm
+    - ul_interf_pucch_dbm
+    - sinr_pusch_low_pct
+    - sinr_pucch_low_pct
+  pci:
+    name: PCI conflict or confusion
+    group: Radio
+    kpis:
+    - R
+    - M
+    seen:
+    - 'R: HO execution failure'
+    - 'M: HO execution failure'
+    counters: []
+    parameters:
+    - PCI
+    actions:
+    - Audit the PCIs of nearby sites
+    - Look for an overshooting cell that causes the conflict
+    - Use the OSS PCI conflict function
+    checks: []
+  rach:
+    name: Random access failure (CBRA / CFRA)
+    group: Random access
+    kpis:
+    - A
+    - M
+    seen:
+    - 'A: random access, CBRA and CFRA'
+    - 'M: target-cell RACH problem in HO execution'
+    counters:
+    - pmRaAttCbra
+    - pmRaSuccCbra
+    - pmRaFailCbraMsg2Disc
+    - pmRaFailCbraMsg1DiscOoc
+    - pmRaFailCbraMsg1DiscSched
+    - pmRaAttCfra
+    - pmRaSuccCfra
+    - pmRaFailCfraMsg2Disc
+    - pmRaAllocCfra
+    - pmRaUnassignedCfraFalse
+    - pmRaUnassignedCfraSum
+    - pmRaFailCfraMsg1DiscOoc
+    - pmRaFailCfraMsg1DiscSched
+    parameters:
+    - rachRootSequence
+    - cellRange
+    - qRxLevMin
+    - preambleInitialReceivedTargetPower
+    - powerRampingStep (hardcoded)
+    - preambleTransMax (hardcoded)
+    - numberOfRA-Preambles (hardcoded)
+    actions:
+    - Improve RF conditions with parameters or physical optimisation (tilt, azimuth, antenna height)
+    - Check RSI planning. For example, with a 15 km cellRange, neighbours should be 10 apart
+    - Tune the RACH parameters
+    - Check for sleeping-cell symptoms
+    checks:
+    - ra_sr_cbra
+    - ra_msg2_disc_cbra_pct
+    - ra_msg1_disc_cbra_pct
+    - ra_sr_cfra
+    - ra_msg2_disc_cfra_pct
+    - ra_cfra_unassigned_false_pct
+  down-a:
+    name: Cell down (automatic)
+    group: Availability & HW
+    kpis:
+    - A
+    - R
+    - M
+    seen:
+    - 'A: other checks, availability'
+    - 'R: HO execution and preparation failure, availability'
+    - 'M: HO preparation and execution failure, availability'
+    counters:
+    - pmCellDowntimeAuto
+    - pmCellDownLockAuto
+    - pmErabRelAbnormalEnbActTnFail
+    parameters: []
+    actions:
+    - 'eNodeB configuration: check that it is correct, especially on recently integrated sites'
+    - 'Automatic restart: check what restarted (MP, baseband or RRU) with lh all llog -l and run a full eNB health check'
+    - 'Baseband start-up: take a baseband trace (te enable all bbmcBbOmMeSwU)'
+    - 'Transport (S1): look for Service Unavailable (S1 connection failure) alarms'
+    - 'EPC: Service Unavailable alarms; IP packet loss above the SGW'
+    checks:
+    - cell_down_auto_pct
+    - availability
+  down-m:
+    name: Cell down (manual lock)
+    group: Availability & HW
+    kpis:
+    - A
+    - R
+    - M
+    seen:
+    - 'A: other checks, availability'
+    - 'R: availability'
+    - 'M: availability'
+    counters:
+    - pmCellDowntimeMan
+    - pmCellDownLockMan
+    parameters: []
+    actions:
+    - Locked on purpose during hardware work (adding, changing or removing hardware)
+    - Locked during a parameter change, such as activating a feature
+    checks:
+    - cell_down_man_pct
+  sleep:
+    name: Sleeping cell
+    group: Availability & HW
+    kpis:
+    - A
+    - R
+    - M
+    seen:
+    - 'A: other checks, availability'
+    - 'R: HO execution and preparation failure, availability'
+    - 'M: HO execution failure, availability'
+    counters:
+    - pmRaAttCbra
+    - pmRaSuccCbra
+    - pmRaFailCbraMsg2Disc
+    - pmRaAttCfra
+    - pmRaSuccCfra
+    - pmRaFailCfraMsg2Disc
+    - pmRaAllocCfra
+    - pmRrcConnEstabAtt
+    - pmRrcConnSucc
+    parameters: []
+    actions:
+    - 'Check for sleeping-cell symptoms: RA attempts with no successful RRC setups'
+    - Take a baseband trace from MSG1 to MSG5
+    checks:
+    - rrc_zero_att_days
+    - rrc_att_vs_siblings
+  nonacc:
+    name: Cell not accessible
+    group: Availability & HW
+    kpis:
+    - A
+    - R
+    - M
+    seen:
+    - 'A: other checks'
+    - 'R: availability'
+    - 'M: availability'
+    counters: []
+    parameters:
+    - SectorEquipmentFunction:configuredOutputPower
+    - EUtranCellFDD/TDD:partOfSectorPower
+    - cellBarred
+    - acBarring*
+    actions:
+    - 'Power settings: check configuredOutputPower and partOfSectorPower'
+    - 'Idle mode: check the cell selection and reselection parameters, and the 3G/2G reselection parameters and features'
+    - 'Operation: check cellBarred and acBarring for each scenario'
+    checks:
+    - rrc_att_vs_siblings
+  hw:
+    name: Hardware faults and alarms
+    group: Availability & HW
+    kpis:
+    - A
+    - R
+    - M
+    seen:
+    - 'A: other checks, HW cause'
+    - 'R: UE lost; HO execution failure; eNodeB issue'
+    - 'M: HO preparation (HW/SW cause) and execution failure; IRAT'
+    counters: []
+    parameters: []
+    actions:
+    - 'Alarms to watch: VswrOverThreshold, Service Unavailable (S1), Hardware failure, GeneralHwError, GeneralSwError, Gigabit
+      Ethernet Link Fault, “resource configuration disabled”, RRU fault, link failure'
+    - Check the hardware, cabling, connectors and DUS board errors
+    - Check RRU status, reset boards, verify the SW on the node; a corrupt SW package raises HO preparation failures
+    - A faulty interface board can bring the S1 link down
+    - 'VSWR: check CABX and every antenna port'
+    - 'TMA: check for faulty connections and settings'
+    checks: []
+  enb:
+    name: eNodeB issue (release with cause ActCd)
+    group: Availability & HW
+    kpis:
+    - R
+    seen:
+    - 'R: eNodeB issue'
+    counters:
+    - pmErabRelAbnormalEnbActCd
+    parameters: []
+    actions:
+    - Check for planned activities
+    - Check for high temperature on the DU and RU boards
+    - Read the eNodeB alarm logs
+    - The cause may be shared transport hardware
+    checks:
+    - drop_share_cdt
+  load:
+    name: MP load / overload
+    group: Capacity & license
+    kpis:
+    - A
+    - R
+    - M
+    seen:
+    - 'A: RRC setup, capacity cause (MP load)'
+    - 'R: HO preparation failure, load (on the target cell)'
+    - 'M: HO preparation failure, neighbour cell load'
+    counters:
+    - pmRrcConnEstabFailHighLoad
+    - pmRrcConnEstabFailOverload
+    - pmHoPrepRejInHighLoad
+    - pmHoPrepRejInOverload
+    - pmRrcConnMax
+    - pmRrcConnLevSum
+    - pmProcessorCoreLoad
+    - pmProcessorLoad
+    - pmProcessorLoadDistr
+    parameters:
+    - tInactivityTimer
+    - dlMaxRetxThreshold
+    - ulMaxRetxThreshold
+    - qOffsetCellEUtran
+    - qRxLevMin
+    - schedulingAlgorithm
+    - crsGain
+    - tPollRetransmitUl (DRB & SRB)
+    - tPollRetransmitDl (DRB & SRB)
+    - noOfPucchCqiUsers
+    - noOfPucchSrUsers
+    - pdcchCfiMode
+    - numInitialAccessAndIncomingHo (system constant)
+    - SpdcchLaGinrMargin (system constant)
+    - ulInterferenceForgettingFactor (system constant)
+    - deltaPsdRs2Tx (system constant)
+    actions:
+    - HighLoad counts rejects from MP load control; Overload counts rejects from procedure latency supervision. For HO, check
+      these counters on the target cell
+    - Shrink the TA so fewer cells are paged, which lowers MP CPU load
+    - Reduce HO counts through physical optimisation or the UE-level Oscillating Handover Minimization and Automated Mobility
+      Optimization features
+    - DUS has more MP capacity than DUL; swap DUL for DUS
+    - 'Offload the cell: tilt, azimuth, height, layering strategy, idle-mode reselection, connected-mode mobility and load-balancing
+      parameters'
+    checks:
+    - rrc_fail_share_mp_load
+    - tgt_rej_high_load_per_day
+    - tgt_rej_overload_per_day
+    - prb_util_dl
+    - prb_util_ul
+    - rrc_conn_max
+  lic-ho:
+    name: HO preparation rejected by license
+    group: Capacity & license
+    kpis:
+    - R
+    - M
+    seen:
+    - 'R: HO preparation failure, license'
+    - 'M: HO preparation failure, neighbour cell license'
+    counters:
+    - pmHoPrepRejInLicConnUsers
+    - pmHoPrepRejInLicMob
+    - pmHoPrepRejInLicMultiErab
+    - pmHoPrepRejInLicRlcUm
+    parameters:
+    - capacityUnitConnectedUsers
+    - gracePeriodTimeLeft
+    - licenseCapacityConnectedUsers
+    actions:
+    - 'ConnUsers: check licenseCapacityConnectedUsers on the target cell. A grace period lets the cell exceed its licensed
+      capacity for a limited time. Offload the target cell'
+    - 'Mob: audit licenseState, featureState and serviceState for the intra- and inter-frequency HO features'
+    - 'MultiErab: audit the MultiErabsPerUser feature'
+    - 'RlcUm: audit the RLC UM feature'
+    checks:
+    - tgt_rej_lic_mob_per_day
+    - tgt_rej_lic_multi_erab_per_day
+    - tgt_rej_lic_rlcum_per_day
+    - tgt_rej_lic_conn_users_per_day
+  lic-rrc:
+    name: RRC setup rejected by license
+    group: Capacity & license
+    kpis:
+    - A
+    seen:
+    - 'A: RRC setup, capacity cause (license); other causes'
+    counters:
+    - pmRrcConnEstabFailActiveUserLicenseExceeded
+    - pmActiveUeDlSum
+    - pmActiveUeDlMax
+    - pmActiveUeDlSumQci
+    - pmActiveUeDlSectorCarrierDistr
+    - pmActiveUeUlSum
+    - pmActiveUeUlMax
+    - pmActiveUeUlSectorCarrierDistr
+    - pmActiveUeUlSumLcg
+    - pmRrcConnEstabFailLic
+    - pmLicConnectedUsersLicense
+    - pmLicConnectedUsersTimeCong
+    - pmLicConnectedUsersHardLimit
+    - pmLicConnectedUsersActual
+    - pmLicConnectedUsersDistr
+    - pmRrcConnReestFailLicMtReest
+    parameters:
+    - noOfPucchCqiUsers
+    - noOfPucchSrUsers
+    - pdcchCfiMode
+    - tInactivityTimer
+    - dlMaxRetxThreshold
+    - ulMaxRetxThreshold
+    - qOffsetCellEUtran
+    - qRxLevMin
+    - schedulingAlgorithm
+    - crsGain
+    actions:
+    - Upgrade the license for connected users
+    - Tune the parameters listed here
+    - 'Physical changes: tilt, azimuth, antenna height'
+    - Tune cell reselection to offload traffic to nearby cells
+    - pmRrcConnReestFailLicMtReest is counted when the Multi-Target RRC Connection Re-establishment license is missing
+    checks:
+    - rrc_fail_share_lic_active_users
+    - rrc_fail_share_lic
+    - rrc_reest_fail_lic_mt_per_day
+  adm-ho:
+    name: HO preparation rejected by admission control
+    group: Capacity & license
+    kpis:
+    - R
+    - M
+    seen:
+    - 'R: HO preparation failure, admission reject'
+    - 'M: HO preparation failure, admission reject'
+    counters:
+    - pmHoPrepRejInBearerAdmissionRej
+    - pmRrcConnMax
+    - pmRrcConnLevSum
+    parameters:
+    - dlTransNwBandwidth
+    - ulTransNwBandwidth
+    - zzzTemporary20
+    - zzzTemporary21
+    actions:
+    - Audit UE admission control, bearer (SRB and DRB) admission control, transport network admission control and emergency
+      call prioritisation
+    - Physical changes (tilt, azimuth, height) to offload the target cell
+    checks:
+    - tgt_rej_admission_per_day
+  adm-srb:
+    name: RRC setup rejected by SRB admission
+    group: Capacity & license
+    kpis:
+    - A
+    seen:
+    - 'A: RRC setup, other causes'
+    counters:
+    - pmRrcConnEstabFailBearerAdmissionRej
+    - pmPdcchCceUtil
+    parameters:
+    - pdcchAdmThreshold
+    - noOfPucchCqiUsers
+    - noOfPucchSrUsers
+    - pdcchCfiMode
+    - tInactivityTimer
+    - dlMaxRetxThreshold
+    - ulMaxRetxThreshold
+    - qOffsetCellEUtran
+    - qRxLevMin
+    - schedulingAlgorithm
+    - crsGain
+    actions:
+    - Review SRB admission control
+    - Tune the parameters listed here
+    - 'Physical changes: tilt, azimuth, antenna height'
+    - Tune cell reselection parameters
+    checks:
+    - rrc_fail_share_srb_admission
+  res:
+    name: RRC setup failed for lack of resources
+    group: Capacity & license
+    kpis:
+    - A
+    seen:
+    - 'A: RRC setup, other causes'
+    counters:
+    - pmRrcConnEstabFailLackOfResources
+    - pmPrbUtilDl
+    - pmPrbUtilUl
+    parameters:
+    - noOfPucchCqiUsers
+    - noOfPucchSrUsers
+    - pdcchCfiMode
+    - tInactivityTimer
+    - dlMaxRetxThreshold
+    - ulMaxRetxThreshold
+    - qOffsetCellEUtran
+    - qRxLevMin
+    - schedulingAlgorithm
+    - crsGain
+    actions:
+    - Tune the parameters listed here
+    - 'Physical changes: tilt, azimuth, antenna height'
+    - Tune cell reselection to offload traffic to nearby cells
+    checks:
+    - rrc_fail_share_lack_resources
+    - prb_util_dl
+    - prb_util_ul
+  unsp:
+    name: RRC setup failed, cause unspecified
+    group: Availability & HW
+    kpis:
+    - A
+    seen:
+    - 'A: RRC setup, other causes'
+    counters:
+    - pmRrcConnEstabFailUnspecified
+    parameters: []
+    actions:
+    - 'Usually caused by an eNB problem: check alarms, hardware and recent restarts'
+    checks:
+    - rrc_fail_share_unspecified
+  mmeovl:
+    name: MME overload
+    group: Core & transport
+    kpis:
+    - A
+    seen:
+    - 'A: RRC setup; S1 signalling'
+    counters:
+    - pmRrcConnEstabFailMmeOvlMos
+    - pmRrcConnEstabFailMmeOvlMod
+    - pmS1SigConnEstabFailMmeOvlMos
+    parameters: []
+    actions:
+    - Check the parameters of the MME Overload Control feature
+    - Check MME dimensioning and MME signalling dimensioning
+    checks:
+    - rrc_fail_share_mme_ovl
+    - s1_fail_share_mme_ovl
+  s1:
+    name: S1 signalling setup failure
+    group: Core & transport
+    kpis:
+    - A
+    seen:
+    - 'A: S1 signalling connection, other checks'
+    counters:
+    - pmS1SigConnEstabAtt
+    - pmS1SigConnEstabSucc
+    parameters:
+    - TAC
+    actions:
+    - 'Transport: check the S1 interface. A faulty interface board can take S1 down'
+    - 'TAC set wrong, or LAC-TAC mapping wrong: set the TAC to the plan and fix the mapping'
+    - 'Abnormal release by the core: take a cell trace and check with the core engineer'
+    checks:
+    - s1_sr
+  low:
+    name: Few setup attempts
+    group: Capacity & license
+    kpis:
+    - A
+    seen:
+    - 'A: RRC setup, other checks'
+    counters:
+    - pmRrcConnEstabAtt
+    parameters: []
+    actions:
+    - With more than one carrier, optimise load balancing
+    - Change tilt, azimuth or antenna height to balance traffic from nearby sites
+    - Check for alarms and other hardware problems
+    checks:
+    - rrc_att_vs_siblings
+  gbr:
+    name: E-RAB setup rejected by GBR admission
+    group: Capacity & license
+    kpis:
+    - A
+    seen:
+    - 'A: E-RAB establishment, PM counters'
+    counters:
+    - pmErabEstabFailGbrDlEnb
+    - pmErabEstabFailGbrUlEnb
+    parameters:
+    - dlNonGbrRatio
+    - ulNonGbrRatio
+    - dlTransNwBandwidth
+    - ulTransNwBandwidth
+    actions:
+    - Tune the Dynamic GBR Admission Control parameters
+    checks:
+    - erab_fail_share_gbr_dl
+    - erab_fail_share_gbr_ul
+  lic-erab:
+    name: E-RAB setup rejected by license
+    group: Capacity & license
+    kpis:
+    - A
+    seen:
+    - 'A: E-RAB establishment, license'
+    counters:
+    - pmErabEstabFailAddedLic
+    - pmErabEstabFailInitLic
+    - pmErabModFailLic
+    parameters: []
+    actions:
+    - 'AddedLic / InitLic: check the license and feature state of Multiple Radio Bearers per User and RLC UM'
+    - 'ModFailLic: the Dynamic QoS Modification license is missing'
+    checks:
+    - erab_fail_share_lic
+    - erab_mod_fail_lic_per_day
+  cfg:
+    name: Configuration and neighbour definition
+    group: Configuration & mobility
+    kpis:
+    - R
+    - M
+    seen:
+    - 'R: HO preparation failure, configuration'
+    - 'M: HO preparation failure, configuration; HO execution failure, wrong neighbour'
+    counters: []
+    parameters:
+    - ExternalEUtranCellFDD/TDD
+    - EUtranCellRelation
+    - TermPointToENB
+    - TermPointToMme
+    - activePlmnList
+    - PCI
+    - TAC
+    - eutranFrequencyRef
+    actions:
+    - Check the configuration, especially on recently integrated sites
+    - Check the IP addresses in TermPointToENB and TermPointToMme
+    - 'Wrong neighbour: cross-check EUtranCellRelation against ExternalEUtranCell'
+    checks: []
+  pool:
+    name: MME pool mismatch / prelaunch target
+    group: Core & transport
+    kpis:
+    - R
+    - M
+    seen:
+    - 'R: HO preparation failure, other checks'
+    - 'M: HO preparation failure, MME pool'
+    counters: []
+    parameters:
+    - TermPointToMme
+    - primaryPlmnReserved
+    actions:
+    - If the source and target are in different MME pools, every HO preparation fails (100%). Find the pool IP with get .
+      termpointmme
+    - Check whether the target cell is still prelaunch (primaryPlmnReserved)
+    checks: []
+  tn:
+    name: Transport network
+    group: Core & transport
+    kpis:
+    - R
+    - M
+    seen:
+    - 'R: transport network issue'
+    - 'M: other checks, transport network'
+    counters:
+    - pmErabRelAbnormalEnbActTnFail
+    parameters: []
+    actions:
+    - S1 or X2 down (Transport Resource Unavailable)
+    - TN outage or flapping alarms; TN and SGW alarm checks
+    - Check the collocated 3G NodeB for SCTP loss
+    checks:
+    - drop_share_tnfail
+  epc:
+    name: EPC / MME configuration
+    group: Core & transport
+    kpis:
+    - M
+    seen:
+    - 'M: other checks, EPC cause; IRAT HO preparation'
+    counters: []
+    parameters:
+    - TA list
+    actions:
+    - 'TA list missing or wrong in the MME: check the MME configuration'
+    - For IRAT, check the EPC configuration
+    checks: []
+  hotune:
+    name: HO parameter tuning (A3 / A5 / A2 / B2)
+    group: Configuration & mobility
+    kpis:
+    - R
+    - M
+    seen:
+    - 'R: HO preparation failure, tune HO parameters'
+    - 'M: other checks, tune HO parameters; IRAT'
+    counters: []
+    parameters:
+    - cellIndividualOffsetEUtran
+    - a3offset
+    - hysteresisA3
+    - timeToTriggerA3
+    - isHoAllowed
+    - filterCoefficientEUtraRsrp
+    - sMeasure
+    - a5Threshold1Rsrp
+    - a5Threshold2Rsrp
+    - hysteresisA5
+    - timeToTriggerA5
+    - a2ThresholdRsrpPrim
+    - hysteresisA2Prim
+    - timeToTriggerA2Prim
+    - b2Threshold1Rsrp
+    - b2Threshold2RscpUtra
+    - hysteresisB2
+    - timeToTriggerB2
+    - triggerQuantityB2
+    - a5B2MobilityTimer
+    - ANR parameters
+    actions:
+    - 'Intra-LTE: tune the A3 offset, hysteresis and time to trigger, and the cell individual offsets'
+    - 'Inter-frequency LTE: tune the A5 thresholds and the A2 (primary) trigger; check ANR'
+    - 'IRAT: tune the B2 thresholds and the A2 (primary) trigger'
+    checks:
+    - ho_exe_sr_intra
+    - ho_exe_sr_inter
+    - ho_prep_sr_intra
+    - ho_prep_sr_inter
+  mcpc:
+    name: Mobility Control at Poor Coverage (MCPC)
+    group: Configuration & mobility
+    kpis:
+    - R
+    - M
+    seen:
+    - 'R: HO preparation failure, MCPC parameters'
+    - 'M: MCPC'
+    counters:
+    - pmCriticalBorderEvalReport
+    - pmBadCovSearchEvalReport
+    parameters:
+    - a1a2SearchThresholdRsrp
+    - hysteresisA1A2SearchRsrp
+    - searchEffortTime
+    - timeToTriggerA1Search
+    - timeToTriggerA2Search
+    - a2CriticalThresholdRsrp
+    - hysteresisA2CriticalRsrp
+    - timeToTriggerA2Critical
+    - zzzTemporary13
+    - zzzTemporary14
+    actions:
+    - Tune the thresholds to suit the number of LTE carriers
+    checks:
+    - critical_border_rate
+    - bad_cov_search_rate
+  lb:
+    name: Inter-frequency load balancing
+    group: Configuration & mobility
+    kpis:
+    - M
+    seen:
+    - 'M: inter-frequency load balancing'
+    counters:
+    - pmHoPrepAttLteInterFLb
+    - pmHoPrepSuccLteInterFLb
+    - pmHoExeAttLteInterFLb
+    - pmHoExeSuccLteInterFLb
+    parameters:
+    - lbThreshold
+    - lbCeiling
+    - qciSubscriptionQuanta
+    - cellSubscriptionCapacity
+    - hysteresisA5
+    - a5Threshold1Rsrp
+    - a5Threshold2Rsrp
+    actions:
+    - 'High load: check the RRC connected-user and traffic-volume counters'
+    - Check the eNodeB load-balancing configuration
+    - Check the connected-mode priority settings
+    checks:
+    - lb_prep_sr
+    - lb_exe_sr
+  sc:
+    name: Session continuity release
+    group: Configuration & mobility
+    kpis:
+    - M
+    seen:
+    - 'M: session continuity, inter-frequency and IRAT'
+    counters:
+    - pmUeCtxtRelSCEutra
+    - pmUeCtxtRelSCWcdma
+    parameters:
+    - a2ThresholdRsrpPrim
+    - hysteresisA2Prim
+    - timeToTriggerA2Prim
+    - a5B2MobilityTimer
+    actions:
+    - Coverage on the target frequency or RAT is poor
+    - Tune the A2 and a5B2MobilityTimer parameters to control when session continuity triggers
+    checks:
+    - sc_eutra_rate
+    - sc_wcdma_rate
+  irat-p:
+    name: IRAT HO preparation failure
+    group: Configuration & mobility
+    kpis:
+    - M
+    seen:
+    - 'M: IRAT HO, preparation failure'
+    counters:
+    - pmHoPrepAtt
+    - pmHoPrepSucc
+    parameters:
+    - UtranFreqRelation
+    - ExternalUtranCell
+    - b2Threshold1Rsrp
+    - b2Threshold2RscpUtra
+    - hysteresisB2
+    - timeToTriggerB2
+    actions:
+    - 'Target cell unavailable: target site disabled, sector down or SW package corrupt'
+    - 'Configuration: frequency relation (UtranFreqRelation) and neighbour relation (ExternalUtranCell)'
+    - Check the EPC configuration
+    - Check load and admission control parameters on the legacy target
+    - Audit the IRAT HO parameters; check hardware and VSWR
+    checks:
+    - irat_prep_sr
+  irat-e:
+    name: IRAT HO execution failure
+    group: Configuration & mobility
+    kpis:
+    - M
+    seen:
+    - 'M: IRAT HO, execution failure'
+    counters:
+    - pmHoExeAtt
+    - pmHoExeSucc
+    parameters:
+    - b2Threshold1Rsrp
+    - b2Threshold2RscpUtra
+    - hysteresisB2
+    - timeToTriggerB2
+    - triggerQuantityB2
+    - a2ThresholdRsrpPrim
+    - a5B2MobilityTimer
+    actions:
+    - Check the target cell coverage area on the legacy network
+    - Check for high UL interference in the target cell
+    - 'Wrong neighbour: check the neighbour cell configuration'
+    - Check hardware, alarms, cabling, connectors and VSWR
+    checks:
+    - irat_exe_sr
+  rlc:
+    name: RLC retransmission and recovery features
+    group: Configuration & mobility
+    kpis:
+    - R
+    seen:
+    - 'R: other important parameters and features'
+    counters: []
+    parameters:
+    - dlMaxRetxThreshold
+    - ulMaxRetxThreshold
+    actions:
+    - Check the RLC maximum retransmission thresholds
+    - Turn on Multi-Target RRC Connection Re-establishment and Mobility Control at Poor Coverage
+    checks: []
+  mme-eu:
+    name: 'MME release: E-UTRAN generated reason'
+    group: Core & transport
+    kpis:
+    - R
+    seen:
+    - 'R: MME initiated'
+    counters:
+    - pmErabRelMmeActEutra
+    parameters: []
+    actions:
+    - 'Work out the scope: many sites hit means the MME; every sector of one site means the core; one sector means hardware
+      or radio.'
+    - 'Single sector: check hardware, alarms, cabling and connectors'
+    - Check radio conditions (low coverage, UL path loss, PUSCH and PUCCH noise) and look for sudden traffic spikes
+    - Check that Multi-Target RRC Connection Re-establishment is working
+    checks:
+    - mme_share_eutra
+  mme-un:
+    name: 'MME release: unspecified'
+    group: Core & transport
+    kpis:
+    - R
+    seen:
+    - 'R: MME initiated'
+    counters:
+    - pmErabRelMmeActUnspecified
+    parameters: []
+    actions:
+    - Check both the radio side and the core side
+    - 'Work out the scope: many sites hit means the MME; every sector of one site means the core; one sector means hardware
+      or radio.'
+    - Check radio conditions and traffic volume, as for the E-UTRAN generated reason
+    - If the eNB side is clean, the core team takes over; core traces help with the RCA
+    checks:
+    - mme_share_unspecified
+  mme-in:
+    name: 'MME release: user inactivity'
+    group: Core & transport
+    kpis:
+    - R
+    seen:
+    - 'R: MME initiated'
+    counters:
+    - pmErabRelMmeActUserInactivity
+    parameters:
+    - tInactivityTimer
+    actions:
+    - A normal release after long UE inactivity, not a fault. Leave it out of the abnormal releases
+    checks:
+    - mme_share_user_inactivity
+  mme-other:
+    name: MME-initiated releases, other
+    group: Core & transport
+    kpis:
+    - R
+    seen:
+    - 'R: MME initiated'
+    counters:
+    - pmErabRelMme
+    - pmErabRelMmeAct
+    - pmErabRelMmeHo
+    - pmErabRelMmeActHo
+    - pmErabRelAbnormalMmeAct
+    - pmErabRelAbnormalMmeActQci
+    - pmErabRelMmeQci
+    - pmErabRelMmeArp
+    parameters: []
+    actions:
+    - Split by QCI and ARP to see which services are affected
+    - 'Work out the scope: many sites hit means the MME; every sector of one site means the core; one sector means hardware
+      or radio.'
+    checks:
+    - mme_drop_rate
