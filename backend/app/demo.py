@@ -6,7 +6,8 @@ Demo cells (7 days ending yesterday):
     10001C       FDD  clean reference cell
     L23_10001X   TDD  cell down (automatic) every day, drops on cell down, HO mobility licence rejects
     L23_10001Y   TDD  poor CQI, HO execution failures -> drops on HO execution
-    10002A       FDD  clean
+    10002A       FDD  overshooting (far timing advance) + an MP-load spike on ONE day (2 days ago) that fails
+                      RRC SR / SSSR over the week; excluding that day in the day picker turns them green
     10002B       FDD  sleeping: no RRC attempt on two days while up
 """
 from __future__ import annotations
@@ -72,6 +73,8 @@ def _day_row(rng, cell: str, day_idx: int) -> Dict[str, float]:
     if cell == "L23_10001Y":
         cqi_center = 5.0
         drops["Ho"] = j(160)
+    if cell == "10002A" and day_idx == N_DAYS - 2:
+        fail_parts["pmRrcConnEstabFailHighLoad"] = j(2600)
     if cell == "10002B" and day_idx in (N_DAYS - 3, N_DAYS - 5):
         att = reatt = radio = 0.0
         fail_parts = {k: 0.0 for k in fail_parts}
@@ -117,6 +120,7 @@ def demo_tables(end: date | None = None) -> Dict[str, pd.DataFrame]:
     end = end or date.today() - timedelta(days=1)
     days = [end - timedelta(days=N_DAYS - 1 - i) for i in range(N_DAYS)]
     rng = np.random.default_rng(7)
+    ta_rng = np.random.default_rng(11)   # separate stream: TA does not shift the other demo values
     cell_rows: Dict[str, List[dict]] = {"FDD": [], "TDD": []}
     vec_rows: Dict[str, List[dict]] = {"FDD": [], "TDD": []}
     rel_rows: List[dict] = []
@@ -135,6 +139,14 @@ def demo_tables(end: date | None = None) -> Dict[str, pd.DataFrame]:
                 "pmSinrPuschDistr": _shape(9, 6.5 if cell != "10001A" else 3.0, 1.3) * att * 10,
                 "pmSinrPucchDistr": _shape(8, 5.5, 1.3) * att * 10,
             }
+            # timing advance: 12 bins of 10 % of cellRange (15 km); most UEs within ~3 km, 10002A overshoots
+            ci = DEMO_CELLS.index(cell)
+            ta_c, ta_w = (4.5, 2.0) if cell == "10002A" else (0.7 + 0.12 * ci, 0.8 + 0.05 * ci)
+            ta_c += ta_rng.normal(0, 0.12)   # a little day-to-day movement
+            ta_succ = _shape(12, ta_c, ta_w) * att * 0.9 * (1 + ta_rng.normal(0, 0.05))
+            ta_att = ta_succ / 0.45
+            shapes["pmRaSuccTaDistr"] = np.round(ta_succ)
+            shapes["pmRaAttTaDistr"] = np.round(ta_att)
             for idx in range(16):
                 row = {"DATE_ID": d, "ERBS": node, ccol: cell, "DCVECTOR_INDEX": idx}
                 for ctr, arr in shapes.items():
