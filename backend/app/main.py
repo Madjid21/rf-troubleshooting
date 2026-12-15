@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -65,6 +65,8 @@ class CellsIn(BaseModel):
 class AnalyzeIn(CellsIn):
     start: Optional[date] = None
     end: Optional[date] = None
+    days: Optional[List[str]] = None   # YYYY-MM-DD days of the period to use; None = every day
+    refresh: bool = False              # True: read ENIQ again instead of the cached counters
 
 
 @app.get("/api/health")
@@ -99,15 +101,31 @@ def resolve(body: CellsIn):
     return {"found": found, "unknown": unknown}
 
 
-@app.post("/api/analyze")
-def analyze(body: AnalyzeIn):
+def _run(body: AnalyzeIn) -> dict:
     try:
-        return engine().analyze(body.cells, body.start, body.end)
+        return engine().analyze(body.cells, body.start, body.end, body.days, body.refresh)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     except Exception as exc:
         log.exception("analyze failed")
         raise HTTPException(502, f"database error: {exc}")
+
+
+@app.post("/api/analyze")
+def analyze(body: AnalyzeIn):
+    return _run(body)
+
+
+@app.post("/api/export")
+def export(body: AnalyzeIn):
+    """The same analysis as an Excel workbook (served from the cached counters when the run is recent)."""
+    from .export import build_workbook, filename
+
+    res = _run(body)
+    eng = engine()
+    data = build_workbook(res, eng.tree, eng.metric_defs())
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{filename(res)}"'})
 
 
 # Production: serve the built React app (frontend/dist) from the same process.

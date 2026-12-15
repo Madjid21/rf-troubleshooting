@@ -8,6 +8,7 @@ export function fmt(v: number | null | undefined, unit = ""): string {
   if (unit === "ratio") return `× ${v.toFixed(2)}`;
   if (unit === "per day") return `${v.toFixed(1)}/day`;
   if (unit === "days") return `${v.toFixed(0)} d`;
+  if (unit === "km") return `${v.toFixed(2)} km`;
   if (Math.abs(v) >= 100) return Math.round(v).toLocaleString("en-US");
   return Number(v.toPrecision(3)).toString();
 }
@@ -30,4 +31,17 @@ export function todayLocal(offsetDays = 0): string {
 
 export function parseCells(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean))];
+}
+
+/** "Mon 07 Dec" for a YYYY-MM-DD day (read as a calendar date, no time zone shift). */
+export function dayLabel(d: string): string {
+  const [y, m, dd] = d.split("-").map(Number);
+  const dt = new Date(y, m - 1, dd);
+  return dt.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+}
+
+export function isWeekend(d: string): boolean {
+  const [y, m, dd] = d.split("-").map(Number);
+  const w = new Date(y, m - 1, dd).getDay();
+  return w === 0 || w === 6;
 }

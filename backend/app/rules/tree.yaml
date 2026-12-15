@@ -254,6 +254,8 @@ causes:
     - pmBadCovEvalReport
     - pmRadioTbsPwrRestricted
     - pmBadCovSearchEvalReport
+    - pmRaAttTaDistr
+    - pmRaSuccTaDistr
     parameters:
     - maximumTransmissionPower
     - partOfSectorPower
@@ -269,6 +271,10 @@ causes:
     - bad_cov_rate
     - bad_cov_search_rate
     - tbs_pwr_restricted_pct
+    - ta_mean_km
+    - ta_p50_km
+    - ta_p90_km
+    - ta_far_pct
   sinr:
     name: Poor DL SINR (CQI)
     group: Radio
@@ -296,6 +302,7 @@ causes:
     checks:
     - cqi_avg
     - cqi_low_pct
+    - ta_far_pct
   ul:
     name: UL RSSI / uplink interference
     group: Radio

@@ -23,6 +23,7 @@ class Config:
         self.tables: Dict[str, Any] = raw.get("tables") or {}
         self.settings: Dict[str, Any] = raw.get("settings") or {}
         self.thresholds: Dict[str, Any] = raw.get("thresholds") or {}
+        self.ta: Dict[str, Any] = raw.get("ta") or {}
 
     def setting(self, key: str, default=None):
         return self.settings.get(key, default)

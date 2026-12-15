@@ -580,6 +580,37 @@ metrics:
     stat: pct_bins
     bins: [0, 1, 2]
 
+  # ------------------------------------------------------------ timing advance (RA)
+  # pmRaSuccTaDistr: 12 bins, each a % of the cell's cellRange (see config.yaml ta: and app/ta.py).
+  ta_mean_km:
+    label: Average distance of the UEs (successful RA)
+    unit: km
+    better: low
+    kind: ta
+    stat: mean
+    min_attempts: 100
+  ta_p50_km:
+    label: Distance within which 50% of the UEs are
+    unit: km
+    better: low
+    kind: ta
+    stat: p50
+    min_attempts: 100
+  ta_p90_km:
+    label: Distance within which 90% of the UEs are
+    unit: km
+    better: low
+    kind: ta
+    stat: p90
+    min_attempts: 100
+  ta_far_pct:
+    label: UEs farther than 5 km (overshooting)
+    unit: '%'
+    better: low
+    kind: ta
+    stat: far_pct
+    min_attempts: 100
+
   # ------------------------------------------------------------ load
   prb_util_dl:
     label: DL PRB utilisation

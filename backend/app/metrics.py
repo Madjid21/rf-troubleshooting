@@ -9,6 +9,7 @@ from typing import Dict, List, Optional, Set
 
 import numpy as np
 
+from . import ta as ta_mod
 from .config import RULES, read_yaml
 
 FUNCS = {"pos": lambda x: max(x, 0.0), "max": max, "min": min, "abs": abs}
@@ -29,6 +30,7 @@ class CellData:
     vectors: Dict[str, np.ndarray] = field(default_factory=dict)
     ndays: float = 0.0
     minutes: float = 0.0
+    cell_range_km: Optional[float] = None
     cache: Dict[str, Optional[float]] = field(default_factory=dict)
 
 
@@ -66,6 +68,10 @@ class MetricLib:
                 kind=v.get("kind", "expr"), table=v.get("table", "cell"), expr=v.get("expr"),
                 attempts=v.get("attempts"), min_attempts=v.get("min_attempts"), spec=v)
         self._parsed: Dict[str, ast.Expression] = {}
+        self.ta = ta_mod.settings(None)   # the engine sets config.yaml's ta: section
+
+    def set_ta(self, cfg: Optional[dict]) -> None:
+        self.ta = ta_mod.settings(cfg)
 
     # ---------------------------------------------------------------- counters
     def counters(self, metric_ids) -> Dict[str, Set[str]]:
@@ -80,6 +86,9 @@ class MetricLib:
             d = self.defs[mid]
             if d.kind == "distribution":
                 out["vector"].add(self.dists[d.spec["dist"]]["counter"])
+                return
+            if d.kind == "ta":
+                out["vector"].update({self.ta["att_counter"], self.ta["succ_counter"]})
                 return
             if d.kind == "sibling_ratio":
                 walk(d.spec["base"], table)
@@ -170,6 +179,8 @@ class MetricLib:
                 v = self._dist(d, cell)
             elif d.kind == "expr":
                 v = self._eval(d.expr, cell)
+            elif d.kind == "ta":
+                v = self._ta(d, cell)
             else:
                 raise ValueError(f"{mid}: kind {d.kind} is computed by the engine")
             if v is not None and (math.isnan(v) or math.isinf(v)):
@@ -179,8 +190,18 @@ class MetricLib:
         cell.cache[mid] = v
         return v
 
+    def _ta(self, d: MetricDef, cell: CellData) -> Optional[float]:
+        arr = cell.vectors.get(self.ta["succ_counter"])
+        if arr is None:
+            raise Missing(self.ta["succ_counter"])
+        succ = ta_mod.bins(arr, self.ta)
+        return ta_mod.stat(d.spec["stat"], succ, ta_mod.edges_km(cell.cell_range_km, self.ta), self.ta)
+
     def attempts(self, mid: str, cell: CellData) -> Optional[float]:
         d = self.defs[mid]
+        if d.kind == "ta":
+            arr = cell.vectors.get(self.ta["succ_counter"])
+            return None if arr is None else float(ta_mod.bins(arr, self.ta).sum())
         if not d.attempts:
             return None
         try:

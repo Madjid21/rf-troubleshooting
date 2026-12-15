@@ -210,7 +210,7 @@ export default function TreeView({ tree, kpi, defs, analysis, cell, autoKey, onC
       setCur(n.p && n.p.ty !== "root" ? n.p.id : null);
     }
     setOpen(o);
-    if (n.ty === "cause") onCause(now ? n.causeId! : null);
+    // expanding / collapsing only shows or hides the children; the Details button opens the panel
   };
 
   const goHit = (i: number) => {
@@ -348,7 +348,12 @@ export default function TreeView({ tree, kpi, defs, analysis, cell, autoKey, onC
                   {deco.status && (n.ty === "cause" || n.ty === "ep" || n.ty === "root") &&
                     <span className="st" data-status={deco.status}>{deco.badge ?? STATUS_LABEL[deco.status]}</span>}
                   {n.ty === "cause" && analysis && (
-                    <button type="button" className="det" onClick={(e) => { e.stopPropagation(); pending.current = { reveal: n.id }; onCause(n.causeId!); setCur(n.id); }}>Details</button>
+                    <button type="button" className="det" title="Open the check details of this cause"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      onClick={(e) => { e.stopPropagation(); pending.current = { reveal: n.id }; onCause(n.causeId!); setCur(n.id); }}>
+                      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 8h12M2 13h7" /></svg>Details
+                    </button>
                   )}
                   {has && n.ty !== "root" && <span className="tog">{op ? "−" : n.ch.length}</span>}
                 </div>

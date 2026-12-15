@@ -22,6 +22,8 @@ export default function App() {
   const [cell, setCell] = useState("");
   const [cause, setCause] = useState<string | null>(null);
   const [autoKey, setAutoKey] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [wide, setWide] = useState(false);
 
   useEffect(() => {
     api.tree().then(setMeta, (e) => setLoadErr(String(e.message ?? e)));
@@ -37,7 +39,7 @@ export default function App() {
     setBusy(true);
     setError("");
     try {
-      const a = await api.analyze(cells, start, end);
+      const a = await api.analyze({ cells, start, end, refresh: true });
       setAnalysis(a);
       setCause(null);
       const c = a.cells.length === 1 ? a.cells[0].name : "";
@@ -51,6 +53,37 @@ export default function App() {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  // same cells and period, other days: served from the backend cache (no new ENIQ query)
+  const applyDays = async (days: string[]) => {
+    if (!analysis) return;
+    const i = analysis.inputs;
+    setBusy(true);
+    setError("");
+    try {
+      const a = await api.analyze({ cells: i.cells, start: i.start, end: i.end, days });
+      setAnalysis(a);
+      setAutoKey(`${Date.now()}|${cell}|days`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportXlsx = async () => {
+    if (!analysis) return;
+    const i = analysis.inputs;
+    setExporting(true);
+    setError("");
+    try {
+      await api.exportXlsx({ cells: i.cells, start: i.start, end: i.end, days: i.days });
+    } catch (e) {
+      setError(`Export failed: ${(e as Error).message}`);
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -70,7 +103,7 @@ export default function App() {
   const causeObj = cause ? meta.tree.causes[cause] : null;
 
   return (
-    <div className={"app" + (causeObj && analysis ? " with-panel" : "")}>
+    <div className={"app" + (causeObj && analysis ? " with-panel" + (wide ? " wide" : "") : "")}>
       <header className="top">
         <h1>RF Troubleshooting <small>LTE KPI tree</small></h1>
         <nav className="seg" aria-label="KPI">
@@ -89,7 +122,8 @@ export default function App() {
       </header>
       <Sidebar text={text} setText={setText} start={start} end={end} setStart={setStart} setEnd={setEnd}
         onRun={run} busy={busy} error={error} analysis={analysis} defs={meta.metrics}
-        cell={cell} setCell={pickCell} source={meta.source} />
+        cell={cell} setCell={pickCell} source={meta.source}
+        onDays={applyDays} onExport={exportXlsx} exporting={exporting} />
       <main className="main">
         {!analysis && (
           <p className="intro">Paste the worst cells on the left and run: every check in the tree is filled from ENIQ counters.
@@ -99,7 +133,8 @@ export default function App() {
         <TreeView tree={meta.tree} kpi={kpi} defs={meta.metrics} analysis={analysis} cell={cell} autoKey={autoKey} onCause={setCause} />
       </main>
       {causeObj && analysis && cause && (
-        <CheckPanel id={cause} cause={causeObj} analysis={analysis} defs={meta.metrics} cell={cell} onClose={() => setCause(null)} />
+        <CheckPanel id={cause} cause={causeObj} analysis={analysis} defs={meta.metrics} cell={cell} onClose={() => setCause(null)}
+          wide={wide} onWide={setWide} />
       )}
     </div>
   );

@@ -18,12 +18,24 @@ tables:
   irat_relation: null
   dim_cell: DC.DIM_E_LTE_EUCELL_CELL
 
+ta:
+  # pmRaAttTaDistr / pmRaSuccTaDistr (EUtranCellFDD/TDD _V tables): 12 bins, each a PERCENTAGE of the
+  # cell's configured cellRange: [0] 0-10 %, ... [9] 90-100 %, [10] 100-110 %, [11] 110-200 %.
+  # km = % / 100 x cellRange from the DIM table.
+  att_counter: pmRaAttTaDistr
+  succ_counter: pmRaSuccTaDistr
+  bins_pct_of_cell_range: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 200]
+  far_km: 5                  # UEs farther than this count as far (ta_far_pct); keep the label in metrics.yaml in step
+  default_cell_range_km: 15  # when the DIM has no cellRange
+
 settings:
   default_days: 7          # period when no dates are given: the 7 days ending yesterday
   max_days: 31
   min_attempts: 50         # below this, a ratio is not judged (per metric override in metrics.yaml)
   vector_max_index: 15
   max_cells: 200
+  daily_kpis: [sssr, sarr, hosr]   # shown per day in the day picker
+  cache_minutes: 15                # fetched counters are kept this long, so changing the days is instant
 
 thresholds:
   # null = shown for information, never a problem.
@@ -111,6 +123,11 @@ thresholds:
   ul_interf_pucch_dbm: -110.0
   sinr_pusch_low_pct: 20.0
   sinr_pucch_low_pct: 20.0
+  # timing advance: distances are information, far UEs is the check
+  ta_mean_km: null
+  ta_p50_km: null
+  ta_p90_km: null
+  ta_far_pct: 10.0
   # load
   prb_util_dl: 80.0
   prb_util_ul: 80.0
